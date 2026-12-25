@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from typing import Callable, Optional, TypeVar
 
-from dftracer.utils import DFTUtilsDuqlError, DFTUtilsParseError, DFTUtilsValueError
+from dftracer.utils.errors import DFTUtilsDuqlError, DFTUtilsParseError, DFTUtilsValueError
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 

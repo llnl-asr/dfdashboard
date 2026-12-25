@@ -23,14 +23,13 @@ dependencies = [
   "pydantic-settings>=2.15",
   "pyarrow>=25",
   "numpy>=2.2",
+  "pandas>=2.2",
   "rich>=14",
   # pydantic only accepts typing_extensions.TypedDict and NotRequired below
   # 3.12, and the payloads are response models.
   "typing_extensions>=4.12",
-  # A .dev0 floor opts the requirement into the develop-branch prerelease wheels
-  # and still accepts later finals (a floor carrying a prerelease segment is what
-  # makes pip and uv resolve prereleases for that requirement).
-  "dftracer-utils>=0.0.14.dev0",
+  # 0.1.0 moved the trace, runtime and error names this package imports.
+  "dftracer-utils>=0.1.0",
 ]
 
 

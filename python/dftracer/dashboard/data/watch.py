@@ -34,13 +34,14 @@ import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Callable, Optional, cast
+from typing import TYPE_CHECKING, Callable, Optional
 
 if TYPE_CHECKING:
-    from dftracer.utils import Runtime
+    from dftracer.utils.runtime import Runtime
 
 from ..trace import TraceData, trace_data
 from ..trace.frame import Row
+from ..trace.index import _db_lock, _index_path_for
 from . import fsnotify
 from .prov_stream import has_whole_member
 from .run_types import RunDict, Snapshot
@@ -401,11 +402,15 @@ class RunRegistry:
 
     def _engine_has_end(self, path: str) -> bool:
         """Authoritative check through the trace engine, which builds an index."""
-        from dftracer.utils import Series, TraceViewer
+        from dftracer.utils.trace import TraceViewer
 
         try:
-            frame = TraceViewer(path, index_path=self.index_dir).select(["name"]).collect()
-            names = cast(Series, frame["name"]).to_list()
+            # The scan pool asks for several files at once, so each uses the
+            # index, and the lock, that the viewer of that file uses.
+            index = _index_path_for(self.index_dir, os.path.abspath(path))
+            with _db_lock(index):
+                frame = TraceViewer(path, index_dir=index or None).select(["name"]).collect()
+            names = frame["name"].to_list()
             return "end" in names
         except Exception as exc:
             log.debug("end-record check failed for %s: %s", path, exc)

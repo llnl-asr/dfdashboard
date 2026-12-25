@@ -11,9 +11,10 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING, Any, Optional
 
-from dftracer.utils import TraceViewer
+from dftracer.utils.trace import TraceViewer
 
 from ..data._calltree import TreeNode
+from .index import _db_lock
 from .questions.types import CalltreePayload
 
 if TYPE_CHECKING:
@@ -33,19 +34,30 @@ def _files_of(trace: "TraceData") -> list[str]:
     return out
 
 
+def _set_index(trace: "TraceData") -> str:
+    """The index directory of the multi-file viewer, apart from the per-file ones."""
+    return os.path.join(trace._index_dir, "set") if trace._index_dir else ""
+
+
 def _set_view(trace: "TraceData") -> Optional[TraceViewer]:
-    """One viewer over every file of the trace, opened once and reused."""
+    """One viewer over every file of the trace, opened once and reused.
+
+    Call it, and read what it returns, under ``_db_lock(_set_index(trace))``: a
+    run trace and the union of runs share this index over different file sets,
+    and dftracer-utils 0.1 can hang when two such viewers build it at once.
+    """
     if trace._setview is not None:
         return trace._setview or None
     paths = _files_of(trace)
     if not paths:
         trace._setview = False
         return None
-    index = os.path.join(trace._index_dir, "set.parquet") if trace._index_dir else None
     try:
         # With more than one file the viewer cannot infer a schema, so name it;
         # without a time role the fold refuses to run.
-        trace._setview = TraceViewer(paths, index_path=index, record_schema="dftracer")
+        trace._setview = TraceViewer(
+            paths, index_dir=_set_index(trace) or None, record_schema="dftracer"
+        )
     except Exception:
         trace._setview = False
         return None
@@ -87,21 +99,20 @@ def calltree(
     query: Optional[str] = None,
     by_process: bool = False,
 ) -> CalltreePayload:
-    view = _set_view(trace)
-    if view is None:
-        return CalltreePayload(
-            truncated=False, tree=TreeNode(name="all", total=0.0, self=0.0, count=0, children=[])
-        )
     m = trace.info()
     gmin = m.global_min_ts
     lo, hi = int(begin + gmin), int(end + gmin)
     clauses = [f"ts >= {lo}", f"ts <= {hi}"]
     if query:
         clauses.append(f"({query})")
-    plan = view.filter(" and ".join(clauses)).flamegraph(
-        partition=("pid", "tid"), group=("pid",) if by_process else ()
-    )
-    rows = plan.collect().to_dict()
+    rows: dict[str, list[Any]] = {}
+    with _db_lock(_set_index(trace)):
+        view = _set_view(trace)
+        if view is not None:
+            plan = view.filter(" and ".join(clauses)).flamegraph(
+                partition=("pid", "tid"), group=("pid",) if by_process else ()
+            )
+            rows = plan.collect().to_dict()
     if not rows.get("node_id"):
         return CalltreePayload(
             truncated=False, tree=TreeNode(name="all", total=0.0, self=0.0, count=0, children=[])

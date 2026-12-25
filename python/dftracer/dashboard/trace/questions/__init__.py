@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Generic, Literal, Optional, Protocol, TypeVar
 
 if TYPE_CHECKING:
-    from dftracer.utils import DataFrame, TraceViewer
-    from dftracer.utils.columnar import Expr
+    from dftracer.utils import DataFrame, Expr
+    from dftracer.utils.trace import TraceViewer
 
     from ...data.metadata import TraceMeta
 

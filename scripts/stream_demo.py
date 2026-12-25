@@ -209,7 +209,7 @@ def run(
             print(f"[{name}] dftracer_split not on PATH, skipping split", flush=True)
             return
         subprocess.run(
-            [binary, "-d", raw_dir, "-o", out, "--compress"],
+            [binary, raw_dir, "-o", out, "--compress"],
             check=True,
             stdout=subprocess.DEVNULL,
         )

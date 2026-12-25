@@ -13,8 +13,7 @@ from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 import pyarrow as pa
-from dftracer.utils import DataFrame, Series
-from dftracer.utils.columnar import F, count
+from dftracer.utils import DataFrame, F, Series, count
 
 from ..data.run_types import EventRow, UntimedPayload
 from .frame import (

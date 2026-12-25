@@ -169,3 +169,24 @@ def test_aggregated_records_keep_their_statistics(tmp_path):
     }
     assert by_name["read"] == (1, 10, 500.0)
     assert by_name["write"] == (0, 1, 20.0)
+
+
+def test_a_missing_duration_counts_as_zero_in_a_mean(tmp_path):
+    # A ph=3 record keeps its time in args, so it has no duration of its own.
+    agg = {"name": "read", "cat": "POSIX", "pid": 1, "tid": 1, "ts": 1_000_500, "ph": 3}
+    path = write_trace(
+        str(tmp_path),
+        [*posix(3, dur=40), {**agg, "args": {"dft_cnt": 5, "dur_sum": 500}}],
+    )
+    td = TraceData([path], index_dir=str(tmp_path / "idx"))
+    (row,) = td.stats(0, 1_000_000)["names"]
+    assert (row["count"], row["total"], row["min"], row["avg"]) == (4, 120, 0, 30)
+
+
+def test_calltree_folds_every_file(tmp_path):
+    paths = [
+        write_trace(str(tmp_path), posix(50, pid=pid), name=f"p{pid}.pfw.gz") for pid in range(1, 5)
+    ]
+    td = TraceData(paths, index_dir=str(tmp_path / "idx"))
+    tree = td.calltree(0, 1_000_000)["tree"]
+    assert [(c["name"], c["count"]) for c in tree["children"]] == [("read", 200)]

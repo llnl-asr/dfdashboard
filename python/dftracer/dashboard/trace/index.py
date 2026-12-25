@@ -1,9 +1,10 @@
-"""Index placement and the per-database locks.
+"""Index placement and the per-index locks.
 
-The engine rebuilds a stale index inside a read, and a rebuild racing another
-read on the same database fails with "Cannot upgrade RocksDB instance ... while
-it is still in use", so reads on one database are serialized while distinct
-databases keep reading in parallel.
+The engine builds a missing or stale index inside a read. Two viewers building
+one index at once is unsafe: dftracer-utils 0.1.0 drops one of the writes ("a
+copy change publishes a copy that is not being built"), and with different file
+sets a 0.1.1 development build hangs. So reads on one index are serialized while
+distinct indexes keep reading in parallel.
 """
 
 from __future__ import annotations
@@ -14,13 +15,10 @@ import threading
 
 
 def _index_path_for(index_dir: str, key: str) -> str:
-    """One RocksDB directory per unit that a viewer reads on its own.
+    """One index directory per unit that a viewer reads on its own.
 
-    The engine keeps its database open for the life of a viewer and never closes
-    it. Two handles on one database corrupt it, seen as "Corruption: Mismatch in
-    unique ID" or "Cannot upgrade RocksDB instance ... read-only to read-write
-    while it is still in use", so a viewer that is read next to another viewer
-    needs its own directory.
+    Viewers on separate directories never build the same index, so they can be
+    read next to each other without waiting for a shared lock.
     """
     if not index_dir:
         return ""
@@ -33,11 +31,11 @@ _DB_LOCKS_GUARD = threading.Lock()
 
 
 def _db_lock(index_path: str) -> threading.RLock:
-    """The lock for one index database, shared by every viewer that opens it.
+    """The lock for one index, shared by every viewer that opens it.
 
     A run trace and the union of runs both index the same file, so they can hold
-    two handles on one database; they take the same lock for it, and distinct
-    databases never wait for each other.
+    two viewers on one index; they take the same lock for it, and distinct
+    indexes never wait for each other.
     """
     with _DB_LOCKS_GUARD:
         lock = _DB_LOCKS.get(index_path)

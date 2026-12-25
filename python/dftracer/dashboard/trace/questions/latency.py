@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from dftracer.utils.columnar import F
+from dftracer.utils import F
 
 from ...trace.frame import _col, _log_hist, _num
 from . import Question
@@ -59,11 +59,11 @@ class Histogram(Question[HistogramPayload]):
             count=frame.height,
             min=lo,
             max=hi,
-            mean=float(dur.mean()),
-            p50=float(dur.quantile(0.50)),
-            p90=float(dur.quantile(0.90)),
-            p95=float(dur.quantile(0.95)),
-            p99=float(dur.quantile(0.99)),
+            mean=_num(dur.mean()),
+            p50=_num(dur.quantile(0.50)),
+            p90=_num(dur.quantile(0.90)),
+            p95=_num(dur.quantile(0.95)),
+            p99=_num(dur.quantile(0.99)),
             truncated=False,
             buckets=buckets,
         )

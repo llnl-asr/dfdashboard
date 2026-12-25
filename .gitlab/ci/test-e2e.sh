@@ -12,7 +12,7 @@ PODMAN="podman --root $PODMAN_STORE --runroot $PODMAN_RUNROOT"
 
 DIST_WHEELS="${DFTRACER_DIST_ROOT:-/usr/workspace/dldl/dftracer/distributions}/wheels"
 [ -d "$DIST_WHEELS" ] || { echo "ERROR: $DIST_WHEELS not readable"; exit 1; }
-SUITE='dftracer-utils>=0.0.11.dev0'
+SUITE='dftracer-utils>=0.1.0.dev0'
 
 # The SPA must be built: the server serves web/dist, so an editable install
 # without a bundle has nothing to serve.
