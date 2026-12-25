@@ -24,7 +24,7 @@ The dashboard reads a compact set faster than the raw files, and it prefers a co
 
 .. code-block:: bash
 
-   dftracer_split -d <root>/<run>/raw -o <root>/<run>/compact --compress
+   dftracer_split <root>/<run>/raw -o <root>/<run>/compact --compress
 
 The split copies the ``end`` record of each source file into a chunk, which is how the server later proves that the set is complete.
 

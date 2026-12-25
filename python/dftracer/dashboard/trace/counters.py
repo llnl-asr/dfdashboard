@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 import pyarrow as pa
-from dftracer.utils import DataFrame
-from dftracer.utils.columnar import F, count
+from dftracer.utils import DataFrame, F, count
 from typing_extensions import NotRequired, TypedDict
 
 from .frame import (
@@ -368,7 +367,7 @@ def node_counters(
     )
     d = df.join(hosts, on="pid", how="left")
     d = d.assign(
-        host=F.host.fillna("?"),  # ty: ignore[invalid-argument-type]  runtime accepts a string
+        host=F.host.fillna("?"),
         bucket=((F.ts - begin) / bucket_us).cast("int64"),
     )
     long = d.unpivot(id_vars=["host", "name", "cat", "bucket"], value_vars=list(keys)).rename(

@@ -20,7 +20,7 @@ PODMAN="podman --root $PODMAN_STORE --runroot $PODMAN_RUNROOT"
 DIST_WHEELS="${DFTRACER_DIST_ROOT:-/usr/workspace/dldl/dftracer/distributions}/wheels"
 [ -d "$DIST_WHEELS" ] || { echo "ERROR: $DIST_WHEELS not readable"; exit 1; }
 PIP_ENV=(-v "$DIST_WHEELS:/wheels:ro" -e PIP_FIND_LINKS=/wheels)
-SUITE='dftracer-utils>=0.0.11.dev0' 
+SUITE='dftracer-utils>=0.1.0.dev0' 
 
 # --user 0:0: container root maps to the host user under rootless podman, so
 # the bind-mounted checkout stays readable even for images with a non-root USER.

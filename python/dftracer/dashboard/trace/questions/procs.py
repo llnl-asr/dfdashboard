@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
-from dftracer.utils.columnar import F, count
+from dftracer.utils import F, count
 
 from ...trace.frame import _agg, _group, _int, _num, _rows
 from ...trace.schema import _READ, _WRITE

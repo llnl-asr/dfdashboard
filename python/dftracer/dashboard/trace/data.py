@@ -1,7 +1,7 @@
 """Trace queries (info / events / density / proctree) over dftracer-utils'
 columnar engine.
 
-Every read is a :class:`~dftracer.utils.TraceViewer` plan: the time window, the
+Every read is a :class:`~dftracer.utils.trace.TraceViewer` plan: the time window, the
 user's duql predicate and the columns a payload needs are pushed into the
 indexed scan, and the :class:`~dftracer.utils.DataFrame` that comes back does
 the grouping, joins and windows. Nothing crosses into Python except the rows a
@@ -18,9 +18,10 @@ from collections.abc import Iterator
 from typing import Any, Callable, Literal, Optional, TypeVar, Union
 
 import pyarrow as pa
-from dftracer.utils import DataFrame, DFTUtilsError, TraceViewer
-from dftracer.utils.columnar import Expr as Expr
-from dftracer.utils.columnar import F, count
+from dftracer.utils import DataFrame, F, count
+from dftracer.utils import Expr as Expr
+from dftracer.utils.errors import DFTUtilsError
+from dftracer.utils.trace import TraceViewer
 
 from ..data.metadata import MetadataCache, TraceMeta
 from ..data.prov_types import ProvGraph
@@ -124,17 +125,16 @@ class TraceData:
         # Filled by the run registry: file path -> index into the run order, so
         # the timeline can group lanes and draw the band boundaries.
         self.file_runs: dict[str, int] = {}
-        # One viewer per file, never one on the directory: dftracer-utils 0.0.14
-        # returned 169 of 242 entities from a directory of 29 files, 8 on first open.
+        # One viewer per file, each with its own index, so files read in parallel
+        # and a file that grows only rebuilds its own.
         index_paths = [_index_path_for(index_dir, p) for p in self._paths]
         self._viewers = [
-            TraceViewer(p, index_path=ip or None, runtime=runtime)
+            TraceViewer(p, index_dir=ip or None, runtime=runtime)
             for p, ip in zip(self._paths, index_paths)
         ]
-        # The engine rebuilds a stale index inside a read, and a rebuild racing
-        # another read on the same database fails with "Cannot upgrade RocksDB
-        # instance ... while it is still in use", so reads on one database are
-        # serialized while distinct databases keep reading in parallel.
+        # The engine builds a missing or stale index inside a read, and two
+        # viewers building one index at once is unsafe (see trace/index.py), so
+        # reads on one index are serialized while distinct ones run in parallel.
         self._locks = [_db_lock(ip) for ip in index_paths]
         self._info = [v.column_info() for v in self._viewers]
         types: dict[str, str] = {}
@@ -296,7 +296,12 @@ class TraceData:
         if df.height == 0:
             return _empty(wanted, self._arg_types)
         casts = {c: "int64" for c in ("pid", "tid", "ts", "dur") if c in df.columns}
-        return df.cast(casts) if casts else df
+        if casts:
+            df = df.cast(casts)
+        # The engine reads a record with no duration of its own as null: metadata,
+        # instant events and ph=3 aggregates, whose time is in args. A null drops
+        # the row from a mean and from ts + dur, so a missing duration is 0 here.
+        return df.assign(dur=F.dur.fillna(0)) if "dur" in casts else df
 
     @staticmethod
     def _ph_strings(df: DataFrame) -> DataFrame:
@@ -556,7 +561,7 @@ class TraceData:
             while True:
                 try:
                     with self._locks[i]:
-                        plan.select(names).limit(1).collect()
+                        plan.select(names).head(1).collect()
                     break
                 except DFTUtilsError as exc:
                     missing = _missing_column(exc)
@@ -668,9 +673,9 @@ class TraceData:
         if not meta.height:
             return meta
         want = _INTRINSIC + ("fhash", "hhash") + self._param_keys
-        df = self._prepare(meta, want) if any(c not in meta.columns for c in want) else meta
+        df = self._prepare(meta, want)
         if query:
-            df = df.query(query)
+            df = df.query(duql=query)
         return df
 
     def events(self, begin: float, end: float, query: Optional[str] = None) -> list[EventRow]:

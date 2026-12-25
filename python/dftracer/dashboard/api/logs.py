@@ -27,7 +27,7 @@ class NativeLevel(str, Enum):
 async def native_level() -> dict:
     levels = [e.value for e in NativeLevel]
     try:
-        import dftracer.utils as u
+        from dftracer.utils import runtime as u
 
         return {"level": u.get_log_level(), "levels": levels}
     except Exception:
@@ -36,7 +36,7 @@ async def native_level() -> dict:
 
 @router.post("/logs/native-level")
 async def set_native_level(level: NativeLevel) -> dict:
-    import dftracer.utils as u
+    from dftracer.utils import runtime as u
 
     u.set_log_level(level.value)
     return {"level": u.get_log_level()}

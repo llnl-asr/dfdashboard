@@ -168,6 +168,17 @@ def test_viz_untimed(client):
     assert [e["name"] for e in page["events"]] == ["FH"]
 
 
+def test_untimed_takes_a_duql_filter(client):
+    def names(q):
+        r = client.get("/api/viz/untimed", params={"duql": q})
+        assert r.status_code == 200, r.text
+        return [e["name"] for e in r.json()["events"]]
+
+    assert names('args.name like "%data%"') == ["FH"]
+    assert names("dur < 100") == ["HH", "FH"]  # no duration of its own reads as 0
+    assert names("nosuch == 1") == []
+
+
 def test_rowset_files_and_hosts(client):
     d = client.get("/api/rowset", params={"name": "files"}).json()
     assert d["names"] == {"fhash0123": "/scratch/data.bin"}

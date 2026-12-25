@@ -8,13 +8,17 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from typing import Any, Union, cast
+from typing import Any, Union
 
 import numpy as np
+
+# Loaded here, before any request thread runs: dftracer-utils 0.1 looks pandas up
+# in sys.modules on every DataFrame.from_dict, and fails when another thread (the
+# Panel cards import it on first use) is only part way through importing it.
+import pandas  # noqa: F401
 import pyarrow as pa
 import pyarrow.compute as pc
-from dftracer.utils import DataFrame, Series
-from dftracer.utils.columnar import Agg, F, GroupBy, count
+from dftracer.utils import Agg, DataFrame, F, GroupBy, Series, count
 
 Row = dict[str, Any]
 
@@ -68,13 +72,13 @@ def _int(v: Any) -> int:
 
 
 def _col(df: DataFrame, name: str) -> Series:
-    """One column as a Series (the engine types ``df[name]`` as a union)."""
-    return cast(Series, df[name])
+    """One column as a Series."""
+    return df[name]
 
 
 def _group(df: DataFrame, *keys: Union[str, Sequence[str]]) -> GroupBy:
-    """``DataFrame.group_by`` narrowed to the lazy ``GroupBy``."""
-    return cast(GroupBy, df.group_by(*keys))  # ty: ignore[invalid-argument-type]
+    """``DataFrame.group_by`` over the given keys."""
+    return df.group_by(*keys)
 
 
 def _agg(gb: GroupBy, *aggs: Agg) -> DataFrame:

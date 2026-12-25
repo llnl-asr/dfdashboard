@@ -5,6 +5,7 @@ import json
 import os
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 
 import httpx
@@ -407,6 +408,13 @@ def test_end_check_falls_back_to_the_engine(tmp_path, monkeypatch):
     reg = _registry(str(root), str(tmp_path / "idx"))
     reg.refresh()
     assert reg.runs()[0].state == "done", "the engine must answer when the peek fails"
+
+
+def test_the_engine_check_answers_for_files_read_at_once(tmp_path):
+    paths = [_write(str(tmp_path / "r" / f"p{i}.pfw.gz"), _records(pid=i)) for i in range(1, 9)]
+    reg = _registry(str(tmp_path / "r"), str(tmp_path / "idx"))
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(reg._engine_has_end, paths)) == [True] * 8
 
 
 def test_a_linked_format_dir_is_followed_and_other_links_are_not(tmp_path):
