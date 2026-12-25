@@ -293,7 +293,7 @@ def _cancel_job(job: object) -> Callable[[object], None]:
     """Bokeh runs this at session end; it must return None, not the cancel's bool."""
 
     def cancel(_ctx: object) -> None:
-        job.cancel()  # ty: ignore[unresolved-attribute]
+        job.cancel()  # ty: ignore[missing-attribute]
 
     return cancel
 
